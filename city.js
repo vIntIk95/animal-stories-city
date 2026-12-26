@@ -547,7 +547,7 @@ const img=new Image();img.className='avatar';img.alt='';img.referrerPolicy='no-r
 img.onerror=()=>img.remove();img.src=p.avatar;return img
 }
 const box=document.createElement('span');box.className='placeholder'
-box.textContent=p.anonymous?p.number:nickOf(p).replace(/^@/,'').slice(0,1);return box
+box.textContent=p.anonymous?'№':Array.from(nickOf(p).replace(/^@/,''))[0];return box
 }
 function identity(p,line){
 const text=document.createElement('span'),title=document.createElement('strong')
@@ -558,7 +558,7 @@ return text
 }
 function focusCard(p){
 selectedArea=district(p.x)
-const line=names[selectedArea]+(p.anonymous?' · Горожанин':(p.handle&&p.handle.slice(1)!==p.n?' · '+p.n:''))
+const line=names[selectedArea]+(p.anonymous?' · Без привязки к профилю':' · №'+p.number+(p.handle&&p.handle.slice(1)!==p.n?' · '+p.n:''))
 $('focus').replaceChildren(portrait(p),identity(p,line),$('close'));$('focus').hidden=false
 }
 function stopFollow(){focused=null;selectedArea=-1;$('focus').hidden=true}
@@ -569,47 +569,116 @@ moveCamera(p.x,p.y-68,Math.max(base*1.39,z))
 }
 function row(p){
 const button=document.createElement('button')
-button.append(portrait(p),identity(p,p.handle?p.n:names[district(p.x)]))
-button.onclick=()=>follow(p)
+button.append(portrait(p),identity(p,p.anonymous?'Игровой номер':'№'+p.number+(p.handle&&p.handle.slice(1)!==p.n?' · '+p.n:'')))
+button.onclick=()=>selectResident(p)
 return button
 }
+const endpoint='https://script.google.com/macros/s/AKfycby6qNgv7unYXUJwQ21Y7OidLEVUsdkYAfMUV0Ce7oFEGChzYtpYMEll44mKbOyvtw8C/exec'
+const channelId='UC0ADFGdI4HP4GuVOs0NnivA'
+const visibleLimit=260
+let profiles=[],population=0,lastSync=0
+function resident(number){
+return profiles[number-1]||{id:'anon:'+number,anonymous:true,number,n:'Житель №'+number}
+}
+function selectResident(item){
+let p=people.find(p=>p.id===item.id)
+if(!p){
+p=world.spawn(item,item.number-1,people,true)
+if(people.length>=visibleLimit)people.pop()
+people.push(p)
+}
+follow(p)
+}
 function results(){
-const list=$('list'),s=nick.value.trim().replace(/^@/,'').toLowerCase()
+const list=$('list'),s=nick.value.trim().replace(/^[@№]\s*/,'').toLowerCase()
 list.replaceChildren();$('clear').hidden=!nick.value
 const rank=p=>Math.min(...[p.handle?.slice(1),p.n,String(p.number)].filter(Boolean).map(str=>{str=str.toLowerCase();return str===s?0:str.startsWith(s)?1:str.includes(s)?2:3}))
-const found=people.filter(p=>(!p.anonymous||s)&&rank(p)<3).sort((a,b)=>rank(a)-rank(b))
-for(const p of found.slice(0,8))list.append(row(p))
-if(!found.length)list.textContent='Введи номер от 1 до 76 или игровой ник, например @Luna.'
+const found=profiles.filter(p=>rank(p)<3).sort((a,b)=>rank(a)-rank(b))
+if(s && /^[1-9]\d*$/.test(s) && Number(s)<=population){
+const item=resident(Number(s))
+if(item.anonymous)found.unshift(item)
+}
+const show=found.slice(0,8)
+if(!s&&!show.length)for(let i=1;i<=Math.min(5,population);i++)show.push(resident(i))
+for(const p of show)list.append(row(p))
+if(!show.length)list.textContent=!totalKnown?($('notice').hidden?'Загружаем жителей…':'Нет связи с сервером.'):(population?'Ник не найден. Для поиска нужна открытая подписка. Можно ввести номер от 1 до '+population+'.':'В городе пока нет жителей.')
+}
+function validate(data){
+if(!data||data.channel!==channelId||!Number.isSafeInteger(data.total)||data.total<0||
+!Number.isSafeInteger(data.updated)||data.updated<=0||typeof data.verified!=='boolean'||
+!Array.isArray(data.rows)||data.rows.length>Math.min(data.total,1000)||(!data.verified&&data.rows.length))throw Error()
+const ids=new Set()
+return data.rows.map(({id,n,handle},i)=>{
+if(typeof id!=='string'||!/^UC[\w-]{22}$/.test(id)||id===channelId||ids.has(id)||
+typeof n!=='string'||!n.trim()||n.length>200||typeof handle!=='string'||handle.length>200||(handle&&!handle.startsWith('@')))throw Error()
+ids.add(id)
+return {id,n,handle,number:i+1,anonymous:false}
+})
 }
 function reconcile(data){
+const rows=validate(data)
+if(totalKnown&&data.updated<lastUpdate)throw Error()
+if(data.updated===lastUpdate&&totalKnown)return
 const old=new Map(people.map(p=>[p.id,p])),next=[]
-function add(item,i){
+population=data.total;profiles=rows
+const cap=Math.min(visibleLimit,population)
+const selected=focused&&(focused.anonymous?(focused.number<=population&&focused.number>profiles.length?resident(focused.number):null):profiles.find(item=>item.id===focused.id))
+for(let i=0;i<cap;i++){
+const item=selected&&i===cap-1&&selected.number>cap?selected:resident(i+1)
 const p=old.get(item.id)
-next.push(p?Object.assign(p,item):world.spawn(item,i,next,totalKnown))
+next.push(p?Object.assign(p,item):world.spawn(item,item.anonymous?i-rows.length:i,next,totalKnown))
 }
-data.rows.forEach(add)
-for(let i=0;i<data.anonymous;i++)add({id:'anon:'+i,anonymous:true,n:'Житель №'+(i+4),number:i+4},i)
-people=next;totalKnown=!!data.updated;lastUpdate=data.updated
+people=next;totalKnown=true;lastUpdate=data.updated;lastSync=Date.now()
 if(focused&&!people.includes(focused))stopFollow()
 if(focused)focusCard(focused)
-$('count').textContent=people.length
-$('random').disabled=!people.length
-$('stats').textContent='Ночной город · '+people.length+' жителей'
-$('profiles').replaceChildren(...people.filter(p=>!p.anonymous).map(row))
+$('count').textContent=population.toLocaleString('ru-RU')
+$('city').setAttribute('aria-label','Animal Stories · подписчиков на YouTube '+population)
+$('random').disabled=!population
+$('stats').textContent=data.verified?'С ником · '+rows.length+'   /   Без имени · '+(population-rows.length):'Подписчиков на YouTube · '+population
+$('profiles').replaceChildren(...profiles.map(row))
+const time=new Date(lastUpdate).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})
+$('status').textContent='YouTube · обновлено в '+time+(!data.verified?' · Имена временно недоступны':'')+(population>cap?' · На карте одновременно до '+cap+' жителей. Остальных можно найти через поиск.':'')
 if(nick===document.activeElement||nick.value)results()
+}
+function expire(){
+if(!totalKnown||Date.now()-lastSync<30*60*1000)return
+stopFollow();people=[];profiles=[];labels=[];population=0;lastUpdate=0;totalKnown=false
+$('profiles').replaceChildren();$('list').replaceChildren();$('count').textContent='…'
+$('city').setAttribute('aria-label','Animal Stories · жители города')
+$('stats').textContent='Жители города';$('status').textContent='Ждём свежих данных YouTube';$('random').disabled=true
+}
+async function loadCity(){
+expire()
+if(loading||document.hidden)return
+loading=true
+const controller=new AbortController()
+const timer=setTimeout(()=>controller.abort(),25000)
+try{
+const response=await fetch(endpoint,{credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal})
+if(!response.ok)throw Error()
+const data=await response.json()
+reconcile(data)
+$('notice').hidden=true
+}catch{
+$('notice').hidden=false
+$('notice').textContent=totalKnown?'Нет связи · Показаны последние данные · Повторить':'Не удалось загрузить жителей · Повторить'
+if(!totalKnown)$('status').textContent='Повторим подключение автоматически'
+if(nick===document.activeElement||nick.value)results()
+}finally{clearTimeout(timer);loading=false}
 }
 function toggleAbout(){
 const show=$('about').hidden;closeMenus()
 $('about').hidden=!show;$('city').setAttribute('aria-expanded',String(show))
 }
 $('city').onclick=toggleAbout
+$('notice').onclick=loadCity
 $('search').onsubmit=e=>{
 e.preventDefault()
 if(!nick.value.trim()){nick.focus();results()}else $('list').querySelector('button')?.click()
 }
 nick.onfocus=()=>{$('about').hidden=true;$('city').setAttribute('aria-expanded','false');document.querySelector('.find').classList.add('active');results()}
 nick.oninput=results;$('clear').onclick=closeMenus
-$('random').onclick=()=>follow(people[Math.floor(Math.random()*people.length)])
+$('random').onclick=()=>population&&selectResident(resident(1+Math.floor(Math.random()*population)))
 $('close').onclick=()=>{stopFollow();travel=null}
 nav.forEach((b,i)=>b.onclick=()=>go(i))
 function toggleOverview(){
@@ -689,7 +758,11 @@ if(e.key==='-')zoom(.8)
 if(e.key==='/'){e.preventDefault();nick.focus()}
 })
 resize();window.addEventListener('resize',resize)
-reconcile({updated:1,rows:['Luna','Fox','Max'].map((n,i)=>({id:'demo'+n,n,handle:'@'+n,number:i+1})),anonymous:73})
+$('random').disabled=true
+loadCity();setInterval(loadCity,60000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadCity()})
+window.addEventListener('online',loadCity)
+window.addEventListener('pageshow',e=>{if(e.persisted)loadCity()})
 world.ready.then(()=>{
 $('loading').hidden=true;requestAnimationFrame(draw)
 }).catch(()=>{$('loading').textContent='Не удалось загрузить карту. Обнови страницу.'})

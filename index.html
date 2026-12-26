@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Прогулка по ночному городу Animal Stories. Откройте четыре района, найдите жителя и следуйте за ним."><title>Animal Stories · Ночной город</title>
+<meta name="description" content="Город подписчиков Animal Stories на YouTube. Исследуй четыре ночных района и найди своего персонажа по нику."><title>Animal Stories · Ночной город</title>
 <style>
 :root{color-scheme:dark;--cyan:#60edff;--glass:linear-gradient(120deg,rgba(8,19,37,.96),rgba(17,24,44,.95));--line:1px solid #73d5ff78;--shadow:0 6px 21px #01092473,0 0 12px #00d9ff27;--gap:clamp(12px,1.8vw,28px)}
 *{box-sizing:border-box}
@@ -44,7 +44,7 @@ img.avatar,.placeholder{width:34px;height:34px;border-radius:50%;object-fit:cove
 .personname{display:grid;gap:1px;overflow-wrap:anywhere;min-width:0;text-align:left;line-height:1.2}
 .personname small{font-size:12px;color:#afd7ea;line-height:1.32}
 #status{border-top:1px solid #badfff30;padding-top:10px}
-#connect{margin-top:10px;border-radius:12px;padding:9px 14px;background:#42dfed;color:#0b1c2b;font-weight:700}
+#profiles{max-height:32dvh;overflow:auto}#about details{margin-top:12px;color:#b8cfe1;font-size:12px}#about summary{cursor:pointer}#about details a{font-size:13px}#status{color:#86eff9;font-variant-numeric:tabular-nums}
 footer{bottom:max(var(--gap),env(safe-area-inset-bottom));align-items:flex-end;z-index:2}
 nav{display:flex;padding:5px;gap:2px;position:absolute;bottom:0;left:50%;transform:translateX(-50%);white-space:nowrap}
 nav button{padding:0 15px;height:42px;border-radius:24px;font-weight:600;color:#ecf0f8;font-size:14px;border:1px solid transparent;transition:background .15s}
@@ -83,7 +83,7 @@ nav button:hover{background:#ffffff19}
 <header>
 <div class="brand">
 <button id="city" class="glass" aria-expanded="false" aria-label="Animal Stories · жители города"><svg class="paw"><use href="#paw"/></svg>Animal Stories<span class="pop"><svg><use href="#users"/></svg><span id="count">…</span></span></button>
-<section class="panel" id="about" hidden><h2 id="stats">Жители города</h2><div id="profiles"></div><p>Это игровая версия без синхронизации с YouTube. Ники вымышлены. Введи номер от 1 до 76 в поиске или нажми на прохожего, чтобы следовать за ним.</p><a href="https://www.youtube.com/@ForestAnimalsss" target="_blank" rel="noopener">Animal Stories на YouTube ↗</a></section>
+<section class="panel" id="about" hidden><h2 id="stats">Жители города</h2><div id="profiles"></div><p id="status" role="status">Получаем данные YouTube…</p><p>На карте видны ники с открытой подпиской. Остальные жители появляются по общему счётчику YouTube. Номера игровые и могут меняться.</p><a href="https://www.youtube.com/@ForestAnimalsss" target="_blank" rel="noopener">Animal Stories на YouTube ↗</a><details><summary>О данных и конфиденциальности</summary><p>Город использует YouTube API Services. Число подписчиков, открытые имена и ники поступают с YouTube. Облик и маршруты жителей придуманы для игры. Поиск выполняется на устройстве. Сервер Google Apps Script временно хранит открытые профили для обновления карты.</p><p>Чтобы убрать свой ник, скрой подписки в YouTube. После обновления списка ник исчезнет. Это не отменяет подписку. Вопрос об удалении данных можно адресовать владельцу проекта через GitHub. Не публикуй личные данные в обращении.</p><a href="https://www.youtube.com/account_privacy" target="_blank" rel="noopener noreferrer">Настройки подписок ↗</a><a href="https://github.com/vIntIk95/animal-stories-city/issues" target="_blank" rel="noopener noreferrer">Связаться с проектом ↗</a><p>Используя сайт, вы принимаете Условия использования YouTube.</p><a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">Условия использования YouTube ↗</a><a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Конфиденциальность Google ↗</a></details></section>
 </div>
 <div class="find"><form id="search" class="glass"><button aria-label="Найти"><svg><use href="#searchIcon"/></svg></button><input id="nick" placeholder="Ник или номер" maxlength="100" autocomplete="off" aria-label="Ник или номер"><button id="clear" type="button" aria-label="Закрыть поиск" hidden><svg><use href="#closeIcon"/></svg></button></form><div class="panel" id="list"></div></div>
 </header>
@@ -98,7 +98,7 @@ nav button:hover{background:#ffffff19}
 <div class="glass aux"><button id="minus" title="Отдалить" aria-label="Отдалить"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button id="home" title="Весь город" aria-label="Весь город"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/><path d="M8 11l4-3 4 3v5H8z"/></svg></button><button id="plus" title="Приблизить" aria-label="Приблизить"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button></div>
 <div id="focus" class="glass" hidden><button class="circle" id="close" aria-label="Перестать следить"><svg><use href="#closeIcon"/></svg></button></div>
 </footer>
-
+<button class="glass" id="notice" hidden></button>
 <div id="loading"><svg><use href="#paw"/></svg>Animal Stories</div>
-<script src="city.js"></script>
+<script src="city.js?v=live1"></script>
 </body></html>
